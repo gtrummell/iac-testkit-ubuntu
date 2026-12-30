@@ -1,28 +1,66 @@
 Infrastructure-as-Code Test Kit
 ===============================
 
-[![Build Status](https://travis-ci.org/gtrummell/iac-testkit-ubuntu.svg?branch=master)](https://travis-ci.org/gtrummell/iac-testkit-ubuntu)
+[![Build](https://github.com/gtrummell/iac-testkit-ubuntu/actions/workflows/build.yml/badge.svg)](https://github.com/gtrummell/iac-testkit-ubuntu/actions/workflows/build.yml)
 
-This repository contains code necessary to build a Docker container for use
-with containerized testing of Infrastructure-as-Code.  This image mimics a
-full-size Ubuntu instance (i.e. EC2) and is pre-built with:
-- Ansible roles with Molecule on Docker
-- Ansible roles with Molecule on EC2 via Packer
-- Terraform with Terratest
-- AWSCLI
-- JQ
+This repository builds a Docker image for containerized testing of
+Infrastructure-as-Code. It is based on Ubuntu 26.04 and includes:
 
-How to use IAC TestKit for Ubuntu
----------------------------------
+- Ansible, ansible-lint, yamllint and Testinfra
+- Molecule with the Docker driver
+- Terraform, Packer, Vault and Consul
+- Terratest's log parser
+- Docker CLI with Compose and Buildx
+- AWS CLI v2
+- jq, git, gcc and make
 
-The primary use for this code is via Docker/Dockerhub.  This container is
-usually pre-built and available for use on Dockerhub as
-gtrummell/iac-testkit-ubuntu.  The following examples show how to use each
-installed tool.
+Exact versions are pinned in the [Dockerfile](Dockerfile) and
+[requirements.txt](requirements.txt).
+
+Getting the image
+-----------------
+
+The same image is published in two places, for `linux/amd64`:
+
+- `gtrummell/iac-testkit-ubuntu` on Docker Hub
+- `ghcr.io/gtrummell/iac-testkit-ubuntu` on GitHub
+
+Tags: `26.04`, `resolute`, `latest`
+
+Using it
+--------
+
+The entrypoint is `bash -c`, so put the whole command in quotes.
 
 ### Ansible
 
-Ansible is pre-built into the image.  A simple smoke test for an Ansible
-role can be run like as follows:
+```bash
+docker run -it --rm -v /my/ansible/repo:/etc/ansible \
+  gtrummell/iac-testkit-ubuntu:latest \
+  "ansible-playbook /etc/ansible/my-playbook.yml"
+```
 
-`docker run -it -v /my/ansible/repo:/etc/ansible --rm gtrummell/iac-testkit-ubuntu:latest /usr/local/bin/ansible-playbook /etc/ansible/my-playbook.yml`
+### Molecule
+
+Molecule starts its own containers, so it needs your Docker socket. This gives
+the container full control of Docker on your machine.
+
+```bash
+docker run -it --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$PWD:/work" -w /work \
+  gtrummell/iac-testkit-ubuntu:latest "molecule test"
+```
+
+### Terraform
+
+```bash
+docker run -it --rm -v "$PWD:/work" -w /work \
+  gtrummell/iac-testkit-ubuntu:latest "terraform init && terraform validate"
+```
+
+Building it
+-----------
+
+Run `make ci` to lint, build and test the image, or `make` to list all targets.
+GitHub Actions does the same for every pull request, and publishes the image
+when changes reach the default branch.
